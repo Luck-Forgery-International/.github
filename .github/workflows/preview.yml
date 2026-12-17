@@ -265,7 +265,11 @@ jobs:
         run: |
           set -euo pipefail
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
-          gh_api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          # Retries: on some home connections a share of connections to GitHub fail. Each call
+          # gets 5 tries, 5 s apart, with a short connect timeout instead of the system's ~2 min.
+          # (Only timeouts, refused connections, 408/429/5xx are retried: never a 4xx answer.)
+          gh_api() { curl -fsS --connect-timeout 15 --max-time 60 --retry 5 --retry-delay 5 --retry-connrefused \
+                       -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
                        -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
           url="http://$PREVIEW_HOST:$PREVIEW_PORT"
           body="$(jq -nc --arg ref "$HEAD_SHA" --arg env "$ENVIRONMENT" \
@@ -328,7 +332,11 @@ jobs:
         run: |
           set -euo pipefail
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
-          gh_api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          # Retries: on some home connections a share of connections to GitHub fail. Each call
+          # gets 5 tries, 5 s apart, with a short connect timeout instead of the system's ~2 min.
+          # (Only timeouts, refused connections, 408/429/5xx are retried: never a 4xx answer.)
+          gh_api() { curl -fsS --connect-timeout 15 --max-time 60 --retry 5 --retry-delay 5 --retry-connrefused \
+                       -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
                        -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
           gh_api "$api/deployments?environment=$ENVIRONMENT&per_page=100" | jq -r '.[].id' | while read -r id; do
             gh_api -X POST "$api/deployments/$id/statuses" -d '{"state":"inactive"}' >/dev/null
